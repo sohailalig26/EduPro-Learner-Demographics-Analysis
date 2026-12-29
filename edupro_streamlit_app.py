@@ -45,17 +45,22 @@ def assign_age_band(age: int) -> str:
 @st.cache_data(show_spinner=False)
 def load_workbook_data(file_obj_or_path):
     users_df = pd.read_excel(file_obj_or_path, sheet_name="Users")
-    users_df["AgeGroup"] = users_df["Age"].apply(assign_age_band)
+    users_core = users_df[["UserID", "UserName", "Age", "Gender"]].copy()
+    users_core["AgeGroup"] = users_core["Age"].apply(assign_age_band)
+
     courses_df = pd.read_excel(file_obj_or_path, sheet_name="Courses")
+
     txns_df = pd.read_excel(file_obj_or_path, sheet_name="Transactions")
-    txns_df["TransactionDate"] = pd.to_datetime(txns_df["TransactionDate"])
+    txn_keep = [c for c in ["TransactionID", "UserID", "CourseID", "TransactionDate", "Amount", "PaymentMethod", "TeacherID"] if c in txns_df.columns]
+    txns_core = txns_df[txn_keep].copy()
+    txns_core["TransactionDate"] = pd.to_datetime(txns_core["TransactionDate"])
 
     merged = (
-        txns_df.merge(users_df[["UserID", "UserName", "Age", "Gender", "AgeGroup"]], on="UserID", how="inner")
+        txns_core.merge(users_core, on="UserID", how="inner")
         .merge(courses_df, on="CourseID", how="inner")
     )
     merged["YearMonth"] = merged["TransactionDate"].dt.to_period("M").astype(str)
-    return users_df, courses_df, merged
+    return users_core, courses_df, merged
 
 
 # --- Header ---
